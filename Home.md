@@ -15,5 +15,6 @@ Prefrontal is distributed as a static web application served locally through a l
 
 
 
-contributions to the wiki are open!
+## Contributions
+contributions to the wiki are open, just email me your changes, or open a pull request.
 
