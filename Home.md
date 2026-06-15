@@ -14,3 +14,6 @@ Prefrontal is a privacy-focused AI chat frontend supporting OpenRouter, Ollama, 
 Prefrontal is distributed as a static web application served locally through a lightweight HTTP server. User data remains in browser storage and the application can operate with local inference backends.
 
 
+
+contributions to the wiki are open!
+
