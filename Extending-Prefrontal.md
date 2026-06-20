@@ -3,7 +3,7 @@
 Practical notes for forking or patching, based on how the current code is actually structured (not how it ideally should be).
 
 First let's define some rules if you ever want to create a PR about these changes:
-##Contribution Rule:  
+## Contribution Rule:  
 Prefrontal is a zero‑build, zero‑dependency project.
 You’re welcome to contribute, but all changes must keep the app lightweight and fully runnable as plain HTML/CSS/JS.
 No TypeScript, no frameworks, no bundlers, no compilation — ever.  
