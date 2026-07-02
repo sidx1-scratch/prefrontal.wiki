@@ -2,7 +2,7 @@
 
 This wiki is for people who want to **take Prefrontal apart**: understand the architecture, trace how a message actually gets from the textbox to a model and back, and know exactly where to cut if you want to fork, extend, or strip it down.
 
-Prefrontal is intentionally small: **no build step, no framework, no bundler.** It's `index.html` + `app.js` (~1,430 lines, vanilla JS) + `style.css` (~960 lines) + two vendor libraries (`marked.js` for Markdown, `highlight.js` for code syntax). Everything runs in the browser. There is no backend of its own — it's a client that talks to *your* model server (Ollama, llama.cpp, or OpenRouter).
+Prefrontal is intentionally small: **no build step, no framework, no bundler.** It's `index.html` + `app.js` (~1,490 lines, vanilla JS) + `style.css` (~980 lines) + two vendor libraries (`marked.js` for Markdown, `highlight.js` for code syntax). Everything runs in the browser. There is no backend of its own — it's a client that talks to *your* model server (Ollama, llama.cpp, or OpenRouter).
 
 ---
 
@@ -53,6 +53,7 @@ There is no `src/` directory, no transpiler, no React/Vue — `app.js` is loaded
 4. **Persistence is just `localStorage.setItem(JSON.stringify(...))`** under three keys — `prefrontal_chats`, `prefrontal_settings`, `prefrontal_profile`. There is no IndexedDB, no server-side database.
 5. **Network calls** happen in exactly two functions: `checkServer()` (pings the backend to list models) and `sendRequest()` (does the actual chat completion call, streaming or not).
 6. The runtime field (`ollama` / `openai` / `openrouter`) is a **branch variable**, not a plugin interface — `sendRequest()`, `checkServer()`, and the streaming parser all contain `if/else` blocks keyed on `state.settings.runtime`. See [Extending Prefrontal](Extending-Prefrontal) if you want to turn this into a real adapter pattern.
+7. **Web search is OpenRouter-only, and it's not an OpenRouter feature — Prefrontal built it.** When `runtime === 'openrouter'` and the `webSearch` toggle is on, a system-prompt instruction tells the model to ask for a search by replying with `{"search_query": "..."}`; `sendRequest()` detects that, queries DuckDuckGo's free API itself, and feeds the results back for a real answer. Citations render as source chips under the reply. See [Backend Adapters](Backend-Adapters#web-search-openrouter-only-prompt-driven--not-an-openrouter-plugin).
 
 Start with [Architecture Overview](Architecture-Overview), then [Message Send Pipeline](Message-Send-Pipeline) — that one function chain is 80% of the app.
 

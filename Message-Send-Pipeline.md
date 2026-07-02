@@ -107,6 +107,8 @@ Three outcomes are distinguished in the `catch` block:
 | Network/HTTP/parse error | anything else | `formatError(err)` maps raw error text to a friendly message; content set to `[Error: ...]`; status bar turns red; error toast (5s) |
 | Success | no exception | Final markdown render, code re-highlighting, success sound, status bar set to "Connected" |
 
+On success, if the runtime is OpenRouter and `state.settings.webSearch` was on, the assistant's first reply may itself be a `{"search_query": "..."}` tool-call rather than the real answer — in which case `sendRequest()` runs a DuckDuckGo search and calls the completion API again with the results, up to two rounds, before treating the final reply as the one to show. Any DuckDuckGo result URLs actually used are rendered as a row of source chips (`renderSourcesHtml()`), and the collected `sources` array is saved onto the assistant message object alongside `content` so it survives a page reload. See [Backend Adapters](Backend-Adapters#web-search-openrouter-only-prompt-driven--not-an-openrouter-plugin) for the full search flow.
+
 `formatError()` is a simple string-matching heuristic, not a typed error system:
 
 ```js

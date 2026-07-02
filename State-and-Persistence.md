@@ -24,6 +24,7 @@ const state = {
     theme:        'dark',
     apiKey:       '',
     personality:  'balanced',
+    webSearch:    false,      // OpenRouter-only: lets the model trigger a DuckDuckGo search via prompt
   },
   totalTokens: 0,
   profile: null,             // { deviceId, displayName, avatar, createdAt }
