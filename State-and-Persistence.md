@@ -74,7 +74,7 @@ Generated image data URLs and attached file data URLs are part of the chat JSON.
 | `isGenerating` / abort controller | No | In-flight network work cannot resume after reload |
 | Token counter | No | `totalTokens` is runtime-only |
 
-There is no server database, account, synchronization, or encryption. Export/import is the only built-in way to move chats or profiles between browser origins. Any manually entered API key is stored in plaintext in `prefrontal_settings`; server-loaded keys are held in the page's memory and, in the current implementation, returned by `/api/config`. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys).
+There is no server database, account, synchronization, or encryption. Export/import is the only built-in way to move chats or profiles between browser origins. Any manually entered API key is stored in plaintext in `prefrontal_settings`; server-loaded keys remain in the Node process and `/api/config` exposes only availability flags. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys).
 
 ## Write points
 

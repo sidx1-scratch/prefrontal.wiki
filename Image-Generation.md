@@ -26,7 +26,7 @@ If any pattern matches, the message takes the image path. This is intentionally 
 
 OpenAI-compatible responses are read from `data[]`. Each item becomes either a `data:image/png;base64,...` source from `b64_json` or the returned `url`. Ollama returns text in `data.response`; the client searches that text for inline data-URL Markdown images or long PNG/JPEG base64 strings.
 
-The current client sends the request directly to the configured backend. API keys are added to the `Authorization` header for OpenAI-compatible runtimes through `getApiKey()`.
+The current client uses `fetchBackend()`: known cloud-provider URLs use the guarded local proxy when a server-side key is configured; Ollama, custom URLs, and manual-key requests go directly to the configured backend.
 
 ## Rendering and persistence
 

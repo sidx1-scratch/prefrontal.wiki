@@ -62,7 +62,7 @@ The `files` field currently includes the files needed by the launcher and browse
 
 ## Quick-install script caveat
 
-`install.sh` fetches `app.js`, `index.html`, `style.css`, `manifest.json`, `package.json`, `package-lock.json`, and the vendor files. It intentionally skips repository docs and CI files, but it also currently skips `server.js` and `.env.example`. Therefore a directory created by that script is static-file complete but not Express-server complete: use a release archive/full clone for `npm start`, or add those two files before starting the server.
+`install.sh` fetches `app.js`, `index.html`, `style.css`, `manifest.json`, `server.js`, `.env.example`, `package.json`, `package-lock.json`, and the vendor files. It skips repository docs and CI-only files, but the generated directory is complete enough for `cp .env.example .env`, `npm install`, and `npm start`.
 
 ## PWA manifest
 
@@ -88,4 +88,4 @@ The manifest makes the app eligible for installation prompts, but there is no se
 - Configure CORS on local/LAN AI servers when the page origin differs; for example, Ollama may need `OLLAMA_ORIGINS` configured.
 - Keep `.env` out of version control.
 - Do not expose the current unauthenticated `/api/proxy` endpoint to untrusted users.
-- Remember that cloud provider requests currently originate in the browser; `.env` is not a complete secret boundary until the client is changed to use a hardened server proxy.
+- Cloud requests with a configured provider key use the guarded server proxy; manual keys and custom gateway URLs still originate in the browser, so use `.env` plus the Express launcher when keeping provider credentials out of the client matters.

@@ -19,9 +19,9 @@ Each entry also declares a display label, whether a key is required, the matchin
 
 `getApiBaseUrl()` uses the saved `state.settings.serverUrl` when present, otherwise the runtime's default URL. The URL is normalized with `replace(/\/$/, '')` before endpoint paths are appended. This means users can override even a cloud provider's default URL, which is useful for compatible gateways but also puts responsibility for the target origin on the user.
 
-`getApiKey()` first looks up the current runtime's `keyEnvName` in the `serverKeys` object loaded from `/api/config`, then falls back to the API key entered in Settings. OpenAI-compatible requests add `Authorization: Bearer <key>` when a key is available. Ollama requests do not add an authorization header.
+`getApiKey()` returns only the manually entered key. Server-loaded values never enter the browser: `serverKeys` contains availability flags, and `fetchBackend()` uses `/api/proxy` when the active runtime has a configured server key and the target matches its known provider origin. Direct requests add the manual `Authorization: Bearer <key>` when available. Ollama requests do not add an authorization header.
 
-The current browser client calls provider URLs directly. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) for the important caveat that `/api/config` currently returns key values and `/api/proxy` is not wired into this path.
+Ollama, local Llama.cpp, custom gateway URLs, and static-host deployments continue to use direct browser requests. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) for the proxy allowlist and rate-limit behavior.
 
 ## Chat request shapes
 

@@ -58,4 +58,4 @@ For stricter CSP, replace these inline handlers with event delegation on `messag
 
 The branch includes Node helper scripts under `tests/` for starting detached processes, serving static files, waiting for ports/Ollama, and running an Ollama smoke test. They are CI helpers rather than browser unit tests. The default `npm start` path is now Express (`server.js`); static hosting remains possible but does not provide `/api/config`.
 
-Before changing the server, remember that the current `/api/proxy` accepts a client-supplied target URL and has no auth or allowlist. Do not expose it to untrusted users without hardening it.
+Before changing the server, remember that `/api/proxy` now requires a known keyed runtime, validates provider origins/paths, strips client authorization headers, injects the server key, rate-limits clients, and supports only GET/POST. It still has no application-level user authentication and uses an in-memory limiter, so public deployments should add authentication and a trusted reverse proxy.

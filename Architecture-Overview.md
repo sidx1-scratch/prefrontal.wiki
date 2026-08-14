@@ -8,7 +8,7 @@ Prefrontal still has zero *frontend* build tooling. There's no webpack/vite conf
 index.html   →  DOM skeleton. Every interactive element has an id (used by `els` in app.js).
 style.css    →  CSS variables per theme (--bg, --text, --accent, etc.), data-theme attribute switch.
 app.js       →  All client behavior. One file, top-to-bottom, no ES modules, no classes.
-server.js    →  Express: static files + GET /api/config + POST /api/proxy (unused by the client).
+server.js    →  Express: static files + GET /api/config + guarded POST /api/proxy for server-key requests.
 ```
 
 There's no `<script type="module">` — `app.js` is loaded as a classic script at the end of `<body>`, so every top-level `function` declaration is globally available, and anything Prefrontal needs to call from inline `onclick="..."` HTML attributes is explicitly attached to `window` (e.g. `window.copyCode`, `window.deleteMessage`, `window.regenerateFrom`, `window.copyDeviceId`, `window.downloadGeneratedImage`, `window.copyGeneratedImage`, `window.removeAttachment`, `window.openImgLightbox`).
@@ -73,7 +73,7 @@ Runtime buttons are the exception: `#runtimeOptions` starts empty in `index.html
 
 ## Startup sequence
 
-`DOMContentLoaded` now awaits `loadServerKeys()` *before* `init()`, so any key response from `/api/config` is already in the in-memory `serverKeys` object when the first `checkServer()` fires. The current endpoint returns the key values, so this is a convenience mechanism rather than a true browser/server secret boundary; see [Proxy Server & API Keys](Proxy-Server-and-API-Keys).
+`DOMContentLoaded` now awaits `loadServerKeys()` *before* `init()`, so key-availability flags from `/api/config` are already in the in-memory `serverKeys` object when the first `checkServer()` fires. Provider requests with a configured server key then use the guarded `/api/proxy` path; see [Proxy Server & API Keys](Proxy-Server-and-API-Keys).
 
 ```js
 document.addEventListener('DOMContentLoaded', async () => {

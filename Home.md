@@ -15,7 +15,7 @@ prefrontal/
 ├── index.html              All DOM structure (sidebar, chat area, 4 modals)
 ├── app.js                  ~2100 lines — entire client logic, single file, no modules
 ├── style.css               ~1320 lines — CSS variables + theming (4 themes)
-├── server.js               Express process: static files + /api/config + unused /api/proxy
+├── server.js               Express process: static files + key flags + guarded /api/proxy
 ├── .env.example            Template for server-side API keys (copy to .env)
 ├── manifest.json           PWA manifest (installable app metadata)
 ├── package.json            npm metadata; "start" = node server.js
@@ -29,7 +29,7 @@ prefrontal/
 └── docs/                   GitHub Pages landing site (unrelated to the app itself)
 ```
 
-One packaging wrinkle is worth calling out: `install.sh` currently downloads only the frontend/static files plus `package.json` and `package-lock.json`; it does not download `server.js` or `.env.example`. That makes the script suitable for a static-only install, but `npm start` from that downloaded directory cannot launch the new Express server until those files are copied as well. A release archive or a full clone includes them.
+The quick installer now downloads the Express launcher and `.env.example` alongside the frontend files, so its output can run `npm install && npm start` directly. It still skips repository docs and CI-only files; a release archive or full clone is the better choice when you want the complete project.
 
 There is no `src/` directory, no transpiler, no React/Vue — `app.js` is loaded directly by `index.html` as a classic script. This matters if you want to fork it: you can edit `app.js` in place and refresh the browser tab. No `npm run build` exists.
 
@@ -48,7 +48,7 @@ There is no `src/` directory, no transpiler, no React/Vue — `app.js` is loaded
 | [Streaming Internals](Streaming-Internals) | `ReadableStream`, NDJSON vs SSE parsing, the buffer/line-split trick |
 | [Image Generation](Image-Generation) | Model-name detection, `/images/generations` vs Ollama `/api/generate`, Canvas download/copy |
 | [File Attachments](File-Attachments) | Drag/drop/paste, OpenAI multimodal parts vs Ollama `images[]` |
-| [Proxy Server & API Keys](Proxy-Server-and-API-Keys) | `server.js`, `.env`, `/api/config`, the unused `/api/proxy` |
+| [Proxy Server & API Keys](Proxy-Server-and-API-Keys) | `server.js`, `.env`, key availability, guarded `/api/proxy` |
 | [Markdown & Code Rendering](Markdown-and-Code-Rendering) | `marked.js` + `highlight.js` pipeline, the regex that injects copy buttons |
 | [Settings, Presets & Personas](Settings-Presets-and-Personas) | `PERSONALITY_PRESETS`, runtime buttons, web-search visibility |
 | [Profile System](Profile-System) | Device ID generation, avatar/profile modal, import/export |

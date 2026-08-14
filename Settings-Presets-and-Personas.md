@@ -16,9 +16,9 @@ Saving Settings reads the active runtime, model, Server URL, prompt, temperature
 
 ## Server URL and API key fields
 
-The Server URL is user-editable for every runtime, including cloud runtimes and compatible gateways. API keys may be typed manually or selected from the `serverKeys` object loaded through `/api/config`. The current `getApiKey()` implementation prefers the server response over the manually typed key for the active runtime.
+The Server URL is user-editable for every runtime, including cloud runtimes and compatible gateways. API keys may be typed manually, while `/api/config` only reports whether a server-side key is available. When a known cloud provider has a server key, `fetchBackend()` uses the guarded `/api/proxy` route and the browser never receives the secret. Custom URLs and manually entered keys remain direct browser requests.
 
-The UI describes `.env` keys as server-side, but the current `/api/config` implementation returns their actual values to the browser. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) before relying on this for shared deployments.
+See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) for the provider allowlist, custom-host configuration, and rate limit.
 
 ## Web Search visibility
 
