@@ -1,96 +1,43 @@
 # Settings, Presets & Personas
 
-## The preset table
+## Personality presets
 
-```js
-const PERSONALITY_PRESETS = {
-  balanced:  { name: 'Balanced',  temperature: 0.7, systemPrompt: '...' },
-  creative:  { name: 'Creative',  temperature: 1.1, systemPrompt: '...' },
-  precise:   { name: 'Precise',   temperature: 0.2, systemPrompt: '...' },
-  developer: { name: 'Developer', temperature: 0.3, systemPrompt: '...' },
-  custom:    { name: 'Custom',    temperature: null, systemPrompt: null },
-};
-```
+`PERSONALITY_PRESETS` contains Balanced, Creative, Precise, Developer, and a Custom sentinel. Each real preset sets both a system prompt and temperature. The welcome-screen pills call `applyPersonalityPreset()` without updating the modal; Settings buttons call it with `updateUI: true`, which updates the open slider, badge, and prompt.
 
-Each non-`custom` preset bundles **two settings at once** — temperature and system prompt — that get applied together. `custom` is special: it's a sentinel, not a real preset (its `temperature`/`systemPrompt` are `null` and are never actually read/applied — `applyPersonalityPreset()` returns early if `preset === 'custom'`).
+Manual edits to the system-prompt textarea compare the text against the preset table. Any non-matching value selects Custom. The same reverse lookup runs again when Settings are saved, so the selected personality is derived from the current prompt rather than treated as an independent source of truth.
 
-## Applying a preset
+Temperature is clamped to `[0, 2]` when saved. `getTempBadgeLabel()` maps ranges to labels such as Deterministic, Precise, Balanced, Creative, Expressive, and Wild; those labels do not alter the payload.
 
-```js
-function applyPersonalityPreset(preset, { updateUI = false } = {}) {
-  const p = PERSONALITY_PRESETS[preset];
-  if (!p || preset === 'custom') return;
-  state.settings.personality  = preset;
-  state.settings.temperature  = p.temperature;
-  state.settings.systemPrompt = p.systemPrompt;
-  if (updateUI) {
-    // push values into the Settings modal's slider/textarea/badge if it's open
-    els.tempSlider.value = p.temperature;
-    els.tempDisplay.textContent = p.temperature.toFixed(2);
-    els.tempBadge.textContent = getTempBadgeLabel(p.temperature);
-    els.systemPrompt.value = p.systemPrompt;
-    syncPersonalityUI(preset);
-  }
-  saveSettings();
-}
-```
+## Runtime selection
 
-This single function is called from **two different UI contexts** with different `updateUI` values:
+The runtime buttons are not hard-coded in `index.html`. `buildRuntimeButtons()` renders them from the `RUNTIMES` table whenever Settings opens. The six current entries are Ollama, Llama.cpp/OpenAI-compatible, OpenRouter, OpenAI, Groq, and Together AI. Selecting one updates the active button, fills its default Server URL, refreshes the URL classification, and changes the Web Search/key-status UI.
 
-- **Welcome-screen personality pills** (`#welcomePersonalityBar`) call it with `updateUI: false` — the setting changes silently in the background (since the Settings modal isn't open, there's nothing to push values into), and a toast confirms the switch instead.
-- **Settings-modal preset buttons** (`#personalityPresets .personality-preset-btn`) call it with `updateUI: true` — the modal's own slider, textarea, and badge are updated live so the user sees the new values reflected before saving.
+Saving Settings reads the active runtime, model, Server URL, prompt, temperature, context window, stream toggle, auto-scroll, sound, keyboard mode, API key, and Web Search toggle into `state.settings`, applies the selected theme, derives the personality, saves to localStorage, and starts a server/model check.
 
-## Detecting "custom" — reverse lookup by value, not by selection
+## Server URL and API key fields
 
-There's no explicit "I clicked Custom" action. Instead, **any time the system prompt textarea is hand-edited**, an input listener checks whether the new value still matches *any* preset's stored prompt:
+The Server URL is user-editable for every runtime, including cloud runtimes and compatible gateways. API keys may be typed manually or selected from the `serverKeys` object loaded through `/api/config`. The current `getApiKey()` implementation prefers the server response over the manually typed key for the active runtime.
 
-```js
-els.systemPrompt.addEventListener('input', () => {
-  const matches = Object.entries(PERSONALITY_PRESETS).some(
-    ([key, p]) => key !== 'custom' && p.systemPrompt === els.systemPrompt.value
-  );
-  if (!matches) {
-    state.settings.personality = 'custom';
-    syncPersonalityUI('custom');
-  }
-});
-```
+The UI describes `.env` keys as server-side, but the current `/api/config` implementation returns their actual values to the browser. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) before relying on this for shared deployments.
 
-The same reverse-lookup happens again at save time in `saveSettingsFromModal()`:
+## Web Search visibility
 
-```js
-const matchedPreset = Object.entries(PERSONALITY_PRESETS).find(
-  ([key, p]) => key !== 'custom' && p.systemPrompt === state.settings.systemPrompt
-);
-state.settings.personality = matchedPreset ? matchedPreset[0] : 'custom';
-```
+The Web Search group is hidden unless the selected runtime's table entry has `supportsWebSearch: true`. That includes Llama.cpp/OpenAI-compatible, OpenRouter, OpenAI, Groq, and Together AI; it excludes Ollama. The visibility and explanatory hint update immediately when a runtime button or quick-server button is selected.
 
-So "which personality is active" is **derived from the current system prompt string**, not stored as an independent choice that could drift out of sync. If a user types a system prompt that happens to be byte-for-byte identical to, say, the Precise preset's prompt, the app will treat it *as* Precise (highlighting that pill/button) — there's no separate flag distinguishing "I clicked the Precise button" from "I coincidentally typed the same text."
+The stored `webSearch` boolean can remain true while Ollama is selected, but `sendRequest()` also checks `isOpenAIRuntime()`, so it has no effect until an OpenAI-compatible runtime is active. When enabled, the feature appends a prompt instruction that lets the model request DuckDuckGo results with a JSON search query; it does not use provider-native web-search tooling.
 
-## Temperature badge labels
+## Reset behavior
 
-`getTempBadgeLabel()` is a pure function mapping a float to a human label, used both for the preset table's implied range and for live feedback as the user drags the slider:
+`resetSettings()` applies a hard-coded default object, saves it, and reopens Settings. The current defaults restore the local Ollama URL/runtime/model, balanced prompt and temperature, 8192 context, streaming, auto-scroll, sound off, Enter-to-send, dark theme, Web Search off, and an empty manual API key. `personality` itself is not in that reset object; opening Settings then derives the visible preset from the restored prompt.
 
-```js
-function getTempBadgeLabel(val) {
-  const v = parseFloat(val);
-  if (v <= 0.1) return 'Deterministic';
-  if (v <= 0.4) return 'Precise';
-  if (v <= 0.8) return 'Balanced';
-  if (v <= 1.2) return 'Creative';
-  if (v <= 1.6) return 'Expressive';
-  return 'Wild';
-}
-```
+## Extending settings
 
-This is purely cosmetic — it has no effect on the actual API payload, which always sends the raw float value.
+A new setting normally requires:
 
-## Settings save/reset flow
+1. a default in `state.settings`;
+2. a matching DOM element and `els` reference;
+3. read/write logic in `openSettings()` and `saveSettingsFromModal()`;
+4. reset behavior if it belongs in the factory defaults;
+5. documentation of whether it affects persistence, request payloads, or only UI.
 
-`saveSettingsFromModal()` (triggered by the Save button) does **all** of the following in one pass: reads every form field back into `state.settings`, clamps temperature to `[0, 2]`, applies the active theme button immediately (`applyTheme()`), determines `sendMode` and `runtime` from whichever button has the `.active` class, re-derives `personality` via the reverse lookup above, persists via `saveSettings()`, re-checks the server (`checkServer()`), and shows a confirmation toast with the saved temperature value baked into the message string.
-
-`resetSettings()` is a hardcoded defaults object (duplicated from, but not literally referencing, the initial `state.settings` shape) — `Object.assign`'d over current settings, saved, and the Settings modal is immediately reopened via `openSettings()` to show the reset values. Note the reset defaults object does **not** include `apiKey`, `personality`, or a couple of other fields — those are left untouched by a reset, which is likely intentional (don't wipe a saved API key just because someone clicked "reset to defaults" for theme/temperature/etc.) but is a detail worth knowing if you expect Reset to be a full factory-reset. `webSearch` **is** included in the reset defaults (set back to `false`), grouped with the other simple UI toggles like `autoScroll` and `sound`.
-
-## Web Search toggle visibility
-
-The Web Search checkbox (`#webSearchToggle`) sits in its own `#webSearchGroup` wrapper, which is hidden by default in the markup (`style="display:none"`) since it only makes sense for OpenRouter. `updateWebSearchVisibility(runtime)` shows/hides that wrapper by comparing `runtime === 'openrouter'`, and is called from two places: inside `openSettings()` (so it reflects whatever runtime is already saved when the modal opens) and inside the click handler on the runtime toggle buttons (`#runtimeOptions`), so switching from Ollama to OpenRouter *inside* the open modal reveals the toggle immediately, without needing to close and reopen Settings. The checked state itself is just a plain boolean read/written in `saveSettingsFromModal()`/`openSettings()` like any other toggle — there's no special validation preventing it from being `true` while the runtime is something other than OpenRouter, but `sendRequest()` only ever acts on it when `runtime === 'openrouter'` is also true, so a stale `true` value from a previous OpenRouter session is harmless if you switch runtimes without touching the toggle.
+The runtime table is the preferred extension point for another OpenAI-compatible provider. Native protocols still need explicit request and response branches.

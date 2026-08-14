@@ -1,131 +1,81 @@
 # Message Send Pipeline
 
-This is the single most important trace in the codebase. Almost every other system (rendering, persistence, streaming, error handling) gets exercised by this one path.
+This path covers ordinary chat, attachments, web-search follow-ups, and image generation. The browser never sends a message until it has committed the user message to the active chat object.
 
-## Step by step
+## 1. Input → `handleSend()`
 
-### 1. Keystroke → `handleSend()`
+`bindEvents()` wires the textarea and Send button. The configured `sendMode` decides whether Enter or Shift+Enter sends; the other combination inserts a newline. A send is ignored only when there is no text **and** no pending attachment, or while another generation is active.
 
-```js
-els.userInput.addEventListener('keydown', e => {
-  const sendOnEnter = state.settings.sendMode === 'enter';
-  const shouldSend = sendOnEnter ? (e.key === 'Enter' && !e.shiftKey) : (e.key === 'Enter' && e.shiftKey);
-  if (shouldSend) { e.preventDefault(); handleSend(); }
-});
-els.sendBtn.addEventListener('click', handleSend);
-```
+The attachment button opens the hidden file input. Files can also arrive through drag-and-drop on the chat area or an image pasted into the textarea. See [File Attachments](File-Attachments).
 
-`sendMode` ('enter' vs 'shift') is the only thing that changes which key combo triggers send vs newline — it's read fresh from `state.settings` on every keystroke, so changing it in Settings takes effect immediately with no rebind needed.
+## 2. `sendMessage(content)` commits the user message
 
-```js
-function handleSend() {
-  const content = els.userInput.value.trim();
-  if (!content || state.isGenerating) return;   // guards: empty input, or already streaming
-  els.userInput.value = '';
-  autoResizeInput();
-  sendMessage(content);
-}
-```
+The function:
 
-### 2. `sendMessage(content)` — commits the user message
+1. Gets the active chat and hides the welcome screen.
+2. Copies `state.attachments` to `msgAttachments` and clears the pending list.
+3. Pushes a user message containing trimmed text, optional `attachments`, and a timestamp.
+4. Appends the bubble directly, updates the first-message title, and saves the chat.
+5. Chooses the request path:
 
 ```js
-async function sendMessage(content) {
-  if (!content.trim() || state.isGenerating) return;
-  const chat = state.chats[state.activeChatId];
-  if (!chat) return;
-
-  els.welcomeScreen.style.display = 'none';
-
-  const userMsg = { id: uid(), role: 'user', content: content.trim(), timestamp: Date.now() };
-  chat.messages.push(userMsg);
-  appendMessageEl(userMsg);     // DOM append, not a full re-render
-  scrollToBottom();
-  playSound(600, 0.08);
-
-  if (chat.messages.filter(m=>m.role==='user').length === 1) {
-    autoTitle(state.activeChatId);   // first message becomes the chat title (truncated to 45 chars + …)
-    renderChatList();
-    els.topbarTitle.textContent = chat.title;
-  }
-
-  saveChats();
-  updateTokenCounter();
+if (isImageGenModel(state.settings.model)) {
+  await sendImageGenerationRequest(content.trim());
+} else {
   await sendRequest();
 }
 ```
 
-Key detail: the user's message is pushed to `chat.messages` and **persisted to localStorage before the network request even starts**. If the request fails or the tab closes mid-generation, the user's question is never lost — only the assistant's reply might be incomplete.
+An attachment-only send is allowed by the guard, but image generation currently receives an empty prompt when no text was entered. A fork may want to reject that case or derive a prompt from the file.
 
-### 3. `sendRequest()` — builds the payload, creates the placeholder bubble
+## 3. `sendRequest()` builds history
 
-This function does three things in sequence: (a) build the outgoing `messages` array, (b) inject a streaming placeholder into the DOM, (c) fire the actual network call.
+The entire chat history is rebuilt for every request; there is no client-side truncation or summarization. The system prompt is added first. If Web Search is enabled on an OpenAI-compatible runtime, `WEB_SEARCH_INSTRUCTIONS` is appended to that system prompt.
 
-**(a) Building history for the API:**
+Stored messages are converted according to the selected runtime:
 
-```js
-const messages = [];
-if (state.settings.systemPrompt.trim()) {
-  messages.push({ role: 'system', content: state.settings.systemPrompt.trim() });
-}
-chat.messages.forEach(m => messages.push({ role: m.role, content: m.content }));
-```
+- OpenAI-compatible runtimes use `buildOpenAIContent()`, producing either a string or multimodal content parts.
+- Ollama uses a text message plus an optional `images` array containing image base64 values.
 
-Note this sends the **entire chat history** every single request — there's no sliding window, no summarization, no token-budget trimming. Context limits are left entirely to the `num_ctx` setting on the Ollama side (or whatever the backend itself enforces). Long conversations will eventually exceed the model's context window with no client-side warning beyond whatever error the backend returns.
+Then an empty assistant placeholder is added to the chat and the DOM. A Stop button aborts the shared `AbortController`.
 
-**(b) Placeholder assistant message + Stop button:**
+## 4. One completion request
 
-An assistant message object with empty `content: ''` is pushed into `chat.messages` immediately, and a corresponding DOM node with a "thinking dots" animation is appended. A floating "Stop" button is also appended, wired to `state.abortController.abort()`. This is why `state.abortController` exists at the top level of `state` — it needs to be reachable from a button's click handler that's defined far away from where the controller is created.
+`runOneCompletion(messages)` is a local helper inside `sendRequest()`:
 
-**(c) The fetch call** — see [Backend Adapters](Backend-Adapters) for how the URL/payload differ by runtime, and [Streaming Internals](Streaming-Internals) for the response parsing loop.
+- OpenAI-compatible runtimes post to `${base}/chat/completions` with `model`, `messages`, `stream`, and `temperature`.
+- Ollama posts to `${base}/api/chat` with `model`, `messages`, `stream`, and `options.temperature`/`options.num_ctx`.
+- A current-runtime API key is added as a Bearer token for OpenAI-compatible requests.
 
-### 4. Completion — the `finally` block
+The helper supports both streaming and non-streaming modes. During streaming, it updates the placeholder's content element directly rather than rebuilding the whole chat.
 
-Regardless of success, abort, or error, `sendRequest()`'s `finally` block always runs:
+## 5. Web-search loop
 
-```js
-finally {
-  stopWrapper.remove();               // remove the Stop button
-  // rebuild the message's footer (timestamp + copy/regenerate/delete buttons)
-  metaEl.innerHTML = `...`;
-  state.isGenerating = false;
-  setSendingState(false);             // re-enable input, restore send icon
-  chat.updated = Date.now();
-  saveChats();                        // final persistence of the completed (or partial/error) message
-  renderChatList();                   // sidebar timestamp/preview refresh
-  scrollToBottom();
-}
-```
+For an OpenAI-compatible runtime with the Web Search toggle enabled, the first completion may return only `{"search_query":"..."}`. `extractSearchQuery()` recognizes that shape, `duckDuckGoSearch()` fetches up to six Instant Answer results, and the results are appended to the conversation as a follow-up user message. The model then gets another completion opportunity. The loop allows two search rounds, preventing an instruction-following failure from looping forever.
 
-## Error / abort handling
+While the search is running, the placeholder displays a search-status line. The final answer stores the deduplicated result URLs in `assistantMsg.sources`, and `renderSourcesHtml()` displays them as source chips. Search is available for every `RUNTIMES` entry with `supportsWebSearch: true`, not just OpenRouter.
 
-Three outcomes are distinguished in the `catch` block:
+## 6. Image-generation branch
 
-| Outcome | Detection | What happens |
+A model name matching `IMAGE_GEN_MODEL_PATTERNS` bypasses `sendRequest()`. `sendImageGenerationRequest()` adds its own assistant placeholder, performs one non-streaming image request, and renders image cards. OpenAI-compatible runtimes use `/images/generations`; Ollama uses `/api/generate` and extracts inline image data from the returned text. See [Image Generation](Image-Generation).
+
+## 7. Completion and persistence
+
+On success, the assistant content is rendered as Markdown. Inline images are extracted into `assistantMsg.images` and removed from the accompanying text. Syntax highlighting runs once more over final code blocks. The normal completion path adds copy, regenerate, and delete actions; image messages use a purple avatar and only keep delete.
+
+The `finally` block always removes Stop, re-enables input, updates the chat timestamp, saves the chat, refreshes the sidebar, and scrolls to the bottom. This happens for successful responses, errors, and user aborts.
+
+## Error and abort behavior
+
+| Outcome | Stored assistant content | User-visible result |
 |---|---|---|
-| User clicked Stop | `err.name === 'AbortError'` | Partial content kept, `\n\n[Generation stopped]` appended, info toast |
-| Network/HTTP/parse error | anything else | `formatError(err)` maps raw error text to a friendly message; content set to `[Error: ...]`; status bar turns red; error toast (5s) |
-| Success | no exception | Final markdown render, code re-highlighting, success sound, status bar set to "Connected" |
+| Success | Model text, optional `sources`/`images` | Rendered answer and status `Connected` |
+| Stop | Partial text plus `[Generation stopped]` | Stop marker and info toast |
+| HTTP/network error | `[Error: ...]` | Friendly error text, red status, error toast |
+| Image generation with no image | Returned text or empty state | `No image was returned by the model.` |
 
-On success, if the runtime is OpenRouter and `state.settings.webSearch` was on, the assistant's first reply may itself be a `{"search_query": "..."}` tool-call rather than the real answer — in which case `sendRequest()` runs a DuckDuckGo search and calls the completion API again with the results, up to two rounds, before treating the final reply as the one to show. Any DuckDuckGo result URLs actually used are rendered as a row of source chips (`renderSourcesHtml()`), and the collected `sources` array is saved onto the assistant message object alongside `content` so it survives a page reload. See [Backend Adapters](Backend-Adapters#web-search-openrouter-only-prompt-driven--not-an-openrouter-plugin) for the full search flow.
-
-`formatError()` is a simple string-matching heuristic, not a typed error system:
-
-```js
-function formatError(err) {
-  const msg = err.message || String(err);
-  if (msg.includes('Failed to fetch') || msg.includes('fetch'))
-    return 'Cannot connect to server. Make sure your AI runtime is running on the correct Server URL.';
-  if (msg.includes('model') || msg.includes('404'))
-    return `Model "${state.settings.model}" not found on server. Try refreshing models.`;
-  if (msg.includes('401') || msg.includes('Unauthorized'))
-    return 'Authentication failed. Check your API key.';
-  return msg;
-}
-```
-
-If you're debugging a confusing error message, this function is the first place to check — it's pattern-matching on substrings of the JS error/Response text, so an unusual backend error format may fall through to the generic `return msg` branch and show something less helpful.
+`formatError()` is substring-based: fetch failures become connection guidance, model/404 errors become model guidance, and 401/Unauthorized errors become API-key guidance. Unrecognized messages pass through unchanged.
 
 ## Regenerate
 
-`window.regenerateFrom(id)` is a thin wrapper: it finds the assistant message by ID, **truncates `chat.messages` to everything before it** (`slice(0, idx)`), and calls `sendRequest()` again. This means regenerating doesn't edit history in place — it rewinds the conversation array and replays the request, so the old answer is gone (not kept as an alternate branch).
+`window.regenerateFrom(id)` finds the selected assistant message, truncates the active chat before it, re-renders the chat, and calls `sendRequest()` again. It replaces the old answer rather than keeping alternate branches. It does not re-run image generation, so regenerating an image assistant message should be treated as an edge case when extending the UI.

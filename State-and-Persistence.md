@@ -2,87 +2,90 @@
 
 ## The `state` object
 
-Everything mutable in the app lives in one object, declared at the very top of `app.js`:
+Everything mutable in the client lives in one plain object:
 
 ```js
 const state = {
-  chats: {},                // { [chatId]: { id, title, messages:[], created, updated } }
+  chats: {},
   activeChatId: null,
   isGenerating: false,
-  abortController: null,    // AbortController for the in-flight fetch, used by the Stop button
+  abortController: null,
   settings: {
-    serverUrl:    'http://localhost:11434',
-    runtime:      'ollama',  // 'ollama' | 'openai' | 'openrouter'
-    model:        'gemma4:e2b',
+    serverUrl: 'http://localhost:11434',
+    runtime: 'ollama',
+    model: 'gemma4:e2b',
     systemPrompt: '...',
-    temperature:  0.7,
-    numCtx:       8192,
-    stream:       true,
-    autoScroll:   true,
-    sound:        false,
-    sendMode:     'enter',   // 'enter' | 'shift'
-    theme:        'dark',
-    apiKey:       '',
-    personality:  'balanced',
-    webSearch:    false,      // OpenRouter-only: lets the model trigger a DuckDuckGo search via prompt
+    temperature: 0.7,
+    numCtx: 8192,
+    stream: true,
+    autoScroll: true,
+    sound: false,
+    sendMode: 'enter',
+    theme: 'dark',
+    apiKey: '',
+    personality: 'balanced',
+    webSearch: false,
   },
   totalTokens: 0,
-  profile: null,             // { deviceId, displayName, avatar, createdAt }
+  profile: null,
+  attachments: [],
 };
 ```
 
-Note `state.chats` is a **dictionary keyed by chat ID**, not an array. ID generation is `uid()`:
+`attachments` is the pending file list for the next user message. It is not a second chat store: `sendMessage()` moves a copy onto `userMsg.attachments`, clears the pending list, and renders the preview bar again.
+
+A chat is stored under a generated ID and has the shape:
 
 ```js
-const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+{
+  id,
+  title,
+  messages: [
+    { id, role: 'user', content, timestamp, attachments? },
+    { id, role: 'assistant', content, timestamp, images?, sources? }
+  ],
+  created,
+  updated
+}
 ```
 
-— a timestamp plus 6 random base-36 characters. Not a UUID, not collision-proof under heavy concurrent use, but good enough for a single-user local app where chats are created one at a time. (Device/profile IDs use a proper UUID v4 generator, `generateUUID()` — see [Profile System](Profile-System).)
+`uid()` combines `Date.now()` with six random base-36 characters. It is adequate for a single-user browser app, but it is not a cryptographic or distributed ID.
 
-## Persistence: three `localStorage` keys
+## Three localStorage keys
 
 ```js
-const STORAGE_KEY_CHATS    = 'prefrontal_chats';
+const STORAGE_KEY_CHATS = 'prefrontal_chats';
 const STORAGE_KEY_SETTINGS = 'prefrontal_settings';
-const STORAGE_KEY_PROFILE  = 'prefrontal_profile';
+const STORAGE_KEY_PROFILE = 'prefrontal_profile';
 ```
 
-Each has a matching `save*()` / `load*()` pair, all wrapped in empty `try/catch` blocks (silent failure if storage is full, disabled, or in a private/incognito context that blocks it):
+Chats, settings, and profile data are each serialized with `JSON.stringify()`. `loadSettings()` merges saved values over the in-memory defaults with `Object.assign`, so new defaults remain available to existing users. The save/load helpers swallow storage errors; quota or privacy-mode failures are not shown as a dedicated error.
 
-```js
-function saveChats() {
-  try { localStorage.setItem(STORAGE_KEY_CHATS, JSON.stringify(state.chats)); } catch(e) {}
-}
-function loadChats() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_CHATS);
-    if (raw) state.chats = JSON.parse(raw);
-  } catch(e) { state.chats = {}; }
-}
-```
+Generated image data URLs and attached file data URLs are part of the chat JSON. A single image can therefore make a chat much larger than an ordinary text conversation. Long chats with attachments can hit the browser's roughly 5–10 MB localStorage quota quickly.
 
-Settings load differently — note `Object.assign(state.settings, JSON.parse(raw))` rather than a full replace. This means **new settings fields added in a future version automatically get their default value** for existing users (the in-memory default object is the base, saved values are merged on top), instead of a stored object missing a key causing `undefined` errors.
+## What is and is not persisted
 
-### What this means practically
+| Data | Persistent? | Notes |
+|---|---:|---|
+| Chats/messages | Yes | Includes attachment data URLs, generated images, and web sources |
+| Settings | Yes | Includes the manually entered API key if one is saved |
+| Profile | Yes | Device ID, display name, avatar, creation date |
+| Pending attachments | No | Cleared after send or page reload |
+| `isGenerating` / abort controller | No | In-flight network work cannot resume after reload |
+| Token counter | No | `totalTokens` is runtime-only |
 
-- **No server, no sync, no accounts.** Everything is scoped to one browser's `localStorage` for one origin. Clearing browser data, using a different browser, or going incognito = a blank slate.
-- **No cross-device sync** exists in the app. The only way to move data between devices is the manual JSON export/import features (`exportAllChats()` → `prefrontal_export.json`, and the separate profile export/import — see [Profile System](Profile-System)).
-- **Storage limits** are whatever the browser enforces for `localStorage` on that origin (commonly 5–10MB). Very long conversation histories with many chats could theoretically hit this; there's no quota handling beyond the silent `catch(e) {}` (a write failure is swallowed, not surfaced to the user as an error toast). This is a known rough edge if you're auditing for production hardening.
-- **No encryption.** Settings (including any API key you enter for OpenAI-compatible/OpenRouter runtimes) and full chat history sit in plaintext in `localStorage`, readable by any script running on the same origin or via browser devtools. This is consistent with the "100% local, no cloud" design goal, but it does mean local malware/extensions with page access could read it.
+There is no server database, account, synchronization, or encryption. Export/import is the only built-in way to move chats or profiles between browser origins. Any manually entered API key is stored in plaintext in `prefrontal_settings`; server-loaded keys are held in the page's memory and, in the current implementation, returned by `/api/config`. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys).
 
-## Where state gets written
+## Write points
 
-Almost every mutating function ends with a call to `saveChats()` or `saveSettings()`:
+- `sendMessage()` saves after adding the user message, then the request path saves again when generation finishes.
+- `sendRequest()` and `sendImageGenerationRequest()` save the completed, stopped, or error assistant message in their `finally` blocks.
+- Chat rename/delete and message delete call `saveChats()`.
+- Settings save/reset calls `saveSettings()`.
+- Profile setup/edit/import calls `saveProfile()`.
 
-| Action | Function | Saves |
-|---|---|---|
-| Send a message | `sendMessage()` → `sendRequest()` | `saveChats()` (twice: once on user message, once in the `finally` block after the response) |
-| Rename a chat | `renameChat()` | `saveChats()` |
-| Delete a chat/message | `deleteChat()`, `deleteMessage()` | `saveChats()` |
-| Save settings modal | `saveSettingsFromModal()` | `saveSettings()` |
-| Switch personality preset | `applyPersonalityPreset()` | `saveSettings()` |
-| Complete profile setup | `showSetupModal()`'s submit handler | `saveProfile()` |
+Streaming text is updated in the DOM and local variables on every chunk; the app does not write to localStorage per token. The final save occurs after the stream ends or is aborted.
 
-There is no debouncing — every keystroke that triggers a save (e.g. nothing does this directly, since the textarea itself isn't persisted character-by-character) writes synchronously. The heaviest write path is the streaming response, but that only calls `saveChats()` once at the very end, not per-token — the in-progress streamed text lives only in `contentEl.innerHTML` and the local `fullText` variable until the request completes.
+## Data lifecycle implications
 
-See [Message Send Pipeline](Message-Send-Pipeline) for the full read/write trace around a single message round-trip.
+Because the client rebuilds messages from stored objects, attachment and image rendering must remain compatible with old messages that have no optional fields. If you extend the message schema, use optional properties and preserve the existing `loadChats()` fallback behavior. For a multi-user or large-media fork, replace localStorage with a structured store and define an explicit retention/deletion policy.

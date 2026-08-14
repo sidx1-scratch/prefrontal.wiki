@@ -1,70 +1,61 @@
 # Extending Prefrontal
 
-Practical notes for forking or patching, based on how the current code is actually structured (not how it ideally should be).
+The current branch remains a zero-frontend-build application: one classic `app.js`, direct HTML/CSS, vendored browser libraries, and a small optional Express launcher. Match that shape before introducing a framework or build system.
 
-First let's define some rules if you ever want to create a PR about these changes:
-## Contribution Rule:  
-Prefrontal is a zero‑build, zero‑dependency project.
-You’re welcome to contribute, but all changes must keep the app lightweight and fully runnable as plain HTML/CSS/JS.
-No TypeScript, no frameworks, no bundlers, no compilation — ever.  
-The project must remain simple enough that anyone can open the folder and understand it.
+## Add an OpenAI-compatible runtime
 
-## Adding a fourth backend runtime
-
-Today, "runtime" is a string (`'ollama' | 'openai' | 'openrouter'`) checked with `if/else` in four separate places. To add, say, a native Anthropic Messages API runtime, you'd need to touch all four:
-
-1. **`index.html`** — add a new button inside `#runtimeOptions` with `data-runtime="anthropic"`, matching the existing `.shortcut-btn` markup pattern.
-2. **`sendRequest()`** — add a branch building the right URL + payload shape (Anthropic's `/v1/messages` uses a different structure: system prompt is a separate top-level field, not a `role: 'system'` message, and the response shape under streaming uses `content_block_delta` events, not `choices[0].delta`).
-3. **`checkServer()`** — Anthropic's API has no public "list models" endpoint in the same shape as Ollama/OpenAI; you'd likely need a hardcoded model list instead of dynamic fetching.
-4. **The streaming parser inside `sendRequest()`** — add a third branch in the `for (const line of lines)` loop for Anthropic's SSE event format (`event: content_block_delta` / `data: {...}` pairs, distinct from OpenAI's single-line `data: ` format).
-
-### A cleaner refactor (not present in the current code)
-
-If doing this for real, consider replacing the scattered `if/else` chains with a single adapter table:
+Start with one `RUNTIMES` entry in `app.js`:
 
 ```js
-const RUNTIME_ADAPTERS = {
-  ollama: {
-    chatUrl: (base) => `${base.replace(/\/$/,'')}/api/chat`,
-    modelsUrl: (base) => `${base.replace(/\/$/,'')}/api/tags`,
-    buildPayload: (messages, settings) => ({ model: settings.model, messages, stream: settings.stream, options: { temperature: settings.temperature, num_ctx: settings.numCtx } }),
-    parseStreamLine: (line, ctx) => { /* NDJSON parsing, return {chunk, done, usage} */ },
-    parseModelsResponse: (data) => data.models || [],
-  },
-  openai: { /* ... */ },
-  openrouter: { /* ... */ },
-};
-```
-
-Then every call site becomes `RUNTIME_ADAPTERS[state.settings.runtime].chatUrl(...)` etc. — one new key added per runtime, zero changes to existing branches. This is the single highest-leverage refactor if you plan to support more than 3 backends.
-
-## Adding a new theme
-
-Themes are a `data-theme` attribute on `<html>`, switched by `applyTheme()`:
-
-```js
-function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  $('hlTheme').href = theme === 'light' ? 'vendor/highlight-light.min.css' : 'vendor/highlight-dark.min.css';
+new_provider: {
+  label: 'New Provider',
+  defaultUrl: 'https://api.example.com/v1',
+  openaiApi: true,
+  supportsWebSearch: true,
+  supportsFileUpload: true,
+  requiresKey: true,
+  keyEnvName: 'newProviderKey',
+  defaultModel: 'provider-model',
 }
 ```
 
-The actual colors live in `style.css` as CSS custom properties scoped per `[data-theme="x"]` selector (look for `--bg`, `--text`, `--accent`, `--surface`, etc.). To add a 5th theme:
+The Settings selector is built dynamically from this table. Add a quick Server URL button in `index.html` only if it improves the common setup path. For a provider that really implements the OpenAI chat and SSE shapes, the existing request, model-list, stream, attachment, and web-search paths can be reused.
 
-1. Add a new `[data-theme="yourtheme"] { --bg: ...; ... }` block in `style.css`, copying the variable set from an existing theme block.
-2. Add a new `.theme-btn` in the Settings modal markup (`index.html`) with `data-theme="yourtheme"`.
-3. Note `applyTheme()`'s highlight.js CSS swap is binary (`light` vs everything-else-is-dark) — if your new theme should use the *light* code-highlight palette, you'll need to extend that ternary into something keyed on a theme→highlight-variant map instead.
+Then update `.env.example`, `server.js`'s `/api/config` and startup key list, the README, and this wiki page. If the provider has a native protocol, `openaiApi: true` is not enough: add its payload, model normalization, non-streaming extraction, and streaming parser explicitly.
 
-## Adding a new export format
+## Add image-generation support
 
-`exportChat(id)` builds a Markdown string manually (string concatenation into an array, then `.join('\n')`) and hands it to the generic `download()` helper. `exportAllChats()` does the same but with `JSON.stringify`. To add, say, a plaintext or HTML export, you'd write a third function following the same shape — build a string, call `download(filename, content)` — there's no shared "exporter" abstraction to plug into, just copy-and-adapt one of the two existing functions.
+Image routing is currently based on model-name patterns in `IMAGE_GEN_MODEL_PATTERNS`. Add a pattern only when it will not accidentally classify ordinary chat models. For a provider with an OpenAI-compatible image endpoint, `sendImageGenerationRequest()` already posts to `${base}/images/generations`; providers with another response shape need a runtime-specific branch.
 
-## Reducing the inline-`onclick` + `window.fn` pattern
+Keep the stored assistant shape (`content`, optional `images`, `timestamp`) compatible with `appendMessageEl()`, and update image-card behavior if the provider returns URLs that cannot be drawn to a canvas because of CORS.
 
-If you're refactoring toward stricter CSP (Content Security Policy) or just cleaner code, the architectural blocker is that chat messages are built via `innerHTML` strings with embedded `onclick="someFunction('${id}')"`. Moving to `addEventListener` would require switching `appendMessageEl()` and `renderChatList()` to either (a) build elements via `document.createElement` + explicit listener attachment instead of `innerHTML` strings, or (b) keep `innerHTML` but use **event delegation** — one listener on the parent container (`els.messagesWrapper` or `els.chatList`) that inspects `e.target.closest(...)` to figure out which button/message was clicked, similar to the pattern already used for the runtime/shortcut buttons in `bindEvents()`. Delegation is the smaller change and matches an existing pattern already in the codebase.
+## Add an attachment format or provider
 
-## Where to add genuinely new features
+The input pipeline is centralized in §10:
 
-- **New per-message actions** (e.g. "pin message," "edit and resend"): add a button to the `msg-actions` template string in `appendMessageEl()`, wire it the same way as `copyMsgContent`/`deleteMessage`/`regenerateFrom` — a `window.yourFunction = function(id) {...}` plus an `onclick="yourFunction('${msg.id}')"` in the template.
-- **New settings fields**: add to the `state.settings` default object, add a form element in the Settings modal markup with a matching `els.yourField` entry, read/write it in `openSettings()` (populate) and `saveSettingsFromModal()` (persist) — every existing setting follows this three-touch-point pattern.
-- **New chat-level metadata** (e.g. tags, pinned status): extend the chat object shape (`{id, title, messages, created, updated}`) with a new field in `createChat()`, then surface it wherever `renderChatList()` builds each chat item's HTML.
+- `readFileAsAttachment()` converts files to `{name, type, dataUrl, base64}`;
+- `buildOpenAIContent()` turns images into `image_url` parts and non-images into truncated text blocks;
+- `buildOllamaImages()` sends only image base64 through Ollama's `images[]` field;
+- `renderUserMessageContent()` controls local history rendering.
+
+Add MIME/size validation in the event handlers if the app will accept untrusted or large files. Remember that attachment data is persisted in localStorage with the chat.
+
+## Add a new theme
+
+Add a `[data-theme="name"]` variable block in `style.css` and a `.theme-btn` in the Settings markup. `applyTheme()` currently uses the light highlight.js CSS for only the `light` theme and the dark file for every other theme.
+
+## Add a new message action
+
+Messages are rebuilt with `innerHTML`, so action buttons use inline `onclick` attributes and functions exposed on `window`. Add the button in `appendMessageEl()`, define a `window.yourFunction`, and update any special placeholder footer in `sendRequest()` or `sendImageGenerationRequest()`.
+
+For stricter CSP, replace these inline handlers with event delegation on `messagesWrapper` and `chatList`; the current render model makes delegation a smaller migration than adding listeners after every rebuild.
+
+## Add an export format
+
+`exportChat()` builds Markdown and `exportAllChats()` serializes all chats as JSON. A new format can follow the same `download(filename, content)` helper. If attachments or generated images need to be included in a text export, decide explicitly whether to embed data URLs, include filenames only, or omit binary data.
+
+## Test and server changes
+
+The branch includes Node helper scripts under `tests/` for starting detached processes, serving static files, waiting for ports/Ollama, and running an Ollama smoke test. They are CI helpers rather than browser unit tests. The default `npm start` path is now Express (`server.js`); static hosting remains possible but does not provide `/api/config`.
+
+Before changing the server, remember that the current `/api/proxy` accepts a client-supplied target URL and has no auth or allowlist. Do not expose it to untrusted users without hardening it.
