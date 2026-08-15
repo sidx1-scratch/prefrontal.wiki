@@ -1,17 +1,16 @@
 # Proxy Server & API Keys
 
-The `features` branch adds `server.js`, a small Express process that serves the frontend and exposes two JSON endpoints. It is not a frontend build step: `app.js`, `style.css`, `index.html`, and the vendor files are still served as-is.
+The `features` branch adds `server.js`, a small native Node HTTP process that serves the frontend and exposes two JSON endpoints. It is not a frontend build step: `app.js`, `style.css`, `index.html`, and the vendor files are still served as-is.
 
 ## Starting the server
 
 ```bash
 cp .env.example .env
 # edit .env, then:
-npm install
 npm start
 ```
 
-`package.json` runs `node server.js`. The server listens on `process.env.PORT` or port `3000`, uses `dotenv` to load `.env`, accepts JSON bodies up to 50 MB, serves the repository directory with `express.static()`, and falls back to `index.html` for unmatched GET routes.
+`package.json` runs `node server.js`. The server listens on `process.env.PORT` or port `3000`, loads `.env` manually, accepts JSON bodies up to 50 MB, serves the repository directory with a native static file handler, and falls back to `index.html` for unmatched GET routes.
 
 The environment variable names in `.env.example` are:
 

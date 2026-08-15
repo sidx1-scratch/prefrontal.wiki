@@ -4,7 +4,7 @@ This wiki is for people who want to **take Prefrontal apart**: understand the ar
 
 Prefrontal is still intentionally small: **no build step, no framework, no bundler.** The UI is `index.html` + `app.js` (~2,100 lines, vanilla JS) + `style.css` (~1,320 lines) + two vendor libraries (`marked.js` for Markdown, `highlight.js` for code syntax). Everything the user sees still runs in the browser.
 
-What changed on the `features` branch is that `npm start` is no longer a static file server. There is now a small Express process (`server.js`) that serves those files *and* exposes `/api/config` so API keys can live in a `.env` file instead of only in Settings. The chat client still talks to *your* model server (Ollama, llama.cpp, OpenRouter, OpenAI, Groq, or Together AI).
+What changed on the `features` branch is that `npm start` is no longer a static file server. There is now a small zero-dependency Node process (`server.js`) that serves those files *and* exposes `/api/config` so API keys can live in a `.env` file instead of only in Settings. The chat client still talks to *your* model server (Ollama, llama.cpp, OpenRouter, OpenAI, Groq, or Together AI).
 
 ---
 
@@ -15,7 +15,7 @@ prefrontal/
 ├── index.html              All DOM structure (sidebar, chat area, 4 modals)
 ├── app.js                  ~2100 lines — entire client logic, single file, no modules
 ├── style.css               ~1320 lines — CSS variables + theming (4 themes)
-├── server.js               Express process: static files + /api/config + unused /api/proxy
+├── server.js               Node server: static files + /api/config + unused /api/proxy
 ├── .env.example            Template for server-side API keys (copy to .env)
 ├── manifest.json           PWA manifest (installable app metadata)
 ├── package.json            npm metadata; "start" = node server.js
@@ -29,11 +29,11 @@ prefrontal/
 └── docs/                   GitHub Pages landing site (unrelated to the app itself)
 ```
 
-One packaging wrinkle is worth calling out: `install.sh` currently downloads only the frontend/static files plus `package.json` and `package-lock.json`; it does not download `server.js` or `.env.example`. That makes the script suitable for a static-only install, but `npm start` from that downloaded directory cannot launch the new Express server until those files are copied as well. A release archive or a full clone includes them.
+One packaging wrinkle is worth calling out: `install.sh` downloads the frontend/static files along with `package.json`, `package-lock.json`, `server.js` and `.env.example`. This makes the downloaded directory fully ready for `npm start` to launch the server without any additional steps.
 
 There is no `src/` directory, no transpiler, no React/Vue — `app.js` is loaded directly by `index.html` as a classic script. This matters if you want to fork it: you can edit `app.js` in place and refresh the browser tab. No `npm run build` exists.
 
-`server.js` *is* a Node process, but it does not compile the frontend. It is a file server plus `/api/config` and `/api/proxy` endpoints. You can still open `index.html` via any static host; you just lose the `.env` key-loading path. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) for the current key-exposure and proxy-safety caveats.
+`server.js` *is* a Node process, but it does not compile the frontend. It is a native HTTP file server plus `/api/config` and `/api/proxy` endpoints. You can still open `index.html` via any static host; you just lose the `.env` key-loading path. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) for the current key-exposure and proxy-safety caveats.
 
 ---
 

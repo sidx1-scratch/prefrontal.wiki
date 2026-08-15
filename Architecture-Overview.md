@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Prefrontal still has zero *frontend* build tooling. There's no webpack/vite config, no JSX — `app.js` is served as-is. `npm install` now fetches two real runtime dependencies (`express`, `dotenv`) because `npm start` runs `node server.js` instead of `npx serve`. That Node process does **not** compile or bundle anything. It serves the static frontend plus `/api/config` and `/api/proxy` endpoints; the latter forwards streamed upstream responses as well as ordinary JSON. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) and [Build, PWA & Deployment](Build-PWA-and-Deployment).
+Prefrontal still has zero *frontend* build tooling. There's no webpack/vite config, no JSX — `app.js` is served as-is. The server is completely dependency-free — `npm start` runs `node server.js` which uses only native Node modules instead of Express. That Node process does **not** compile or bundle anything. It serves the static frontend plus `/api/config` and `/api/proxy` endpoints; the latter forwards streamed upstream responses as well as ordinary JSON. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) and [Build, PWA & Deployment](Build-PWA-and-Deployment).
 
 ## The four layers
 
@@ -8,7 +8,7 @@ Prefrontal still has zero *frontend* build tooling. There's no webpack/vite conf
 index.html   →  DOM skeleton. Every interactive element has an id (used by `els` in app.js).
 style.css    →  CSS variables per theme (--bg, --text, --accent, etc.), data-theme attribute switch.
 app.js       →  All client behavior. One file, top-to-bottom, no ES modules, no classes.
-server.js    →  Express: static files + GET /api/config + POST /api/proxy (unused by the client).
+server.js    →  Node HTTP server: static files + GET /api/config + POST /api/proxy (unused by the client).
 ```
 
 There's no `<script type="module">` — `app.js` is loaded as a classic script at the end of `<body>`, so every top-level `function` declaration is globally available, and anything Prefrontal needs to call from inline `onclick="..."` HTML attributes is explicitly attached to `window` (e.g. `window.copyCode`, `window.deleteMessage`, `window.regenerateFrom`, `window.copyDeviceId`, `window.downloadGeneratedImage`, `window.copyGeneratedImage`, `window.removeAttachment`, `window.openImgLightbox`).

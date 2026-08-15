@@ -4,7 +4,7 @@
 
 Prefrontal has no webpack, Vite, JSX, TypeScript, bundler, or compile step. The browser loads `index.html`, `style.css`, `app.js`, and the vendored libraries directly. Editing a file and refreshing the page is the frontend development loop.
 
-`server.js` does not change that. It is a small Node/Express file server with `/api/config` and `/api/proxy` endpoints. The current `package.json` contains:
+`server.js` does not change that. It is a small zero-dependency Node HTTP file server with `/api/config` and `/api/proxy` endpoints. The current `package.json` contains:
 
 ```json
 {
@@ -12,10 +12,6 @@ Prefrontal has no webpack, Vite, JSX, TypeScript, bundler, or compile step. The 
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
-  },
-  "dependencies": {
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2"
   }
 }
 ```
@@ -23,7 +19,6 @@ Prefrontal has no webpack, Vite, JSX, TypeScript, bundler, or compile step. The 
 Run it with:
 
 ```bash
-npm install
 npm start
 ```
 
@@ -38,7 +33,7 @@ python3 -m http.server 8000
 npx serve .
 ```
 
-On a static host, `/api/config` is unavailable, so server-loaded `.env` keys do not work. Manual API keys and direct browser-to-provider requests still work where the provider permits CORS. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) before exposing the Express endpoints publicly.
+On a static host, `/api/config` is unavailable, so server-loaded `.env` keys do not work. Manual API keys and direct browser-to-provider requests still work where the provider permits CORS. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) before exposing the server endpoints publicly.
 
 The AI backend is separate from the frontend. A browser setting such as `http://localhost:11434` resolves on the visitor's own machine, not on the machine hosting the static files.
 
@@ -62,7 +57,7 @@ The `files` field currently includes the files needed by the launcher and browse
 
 ## Quick-install script caveat
 
-`install.sh` fetches `app.js`, `index.html`, `style.css`, `manifest.json`, `package.json`, `package-lock.json`, and the vendor files. It intentionally skips repository docs and CI files, but it also currently skips `server.js` and `.env.example`. Therefore a directory created by that script is static-file complete but not Express-server complete: use a release archive/full clone for `npm start`, or add those two files before starting the server.
+`install.sh` fetches `app.js`, `index.html`, `style.css`, `manifest.json`, `package.json`, `package-lock.json`, `server.js`, `.env.example`, and the vendor files. It intentionally skips repository docs and CI files. Since the script downloads all required files (and the server has zero dependencies), a directory created by that script is fully ready to run via `npm start`.
 
 ## PWA manifest
 
