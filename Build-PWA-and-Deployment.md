@@ -1,5 +1,14 @@
 # Build, PWA & Deployment
 
+## Table of Contents
+- [No frontend build step](#no-frontend-build-step)
+- [Static hosting still works](#static-hosting-still-works)
+- [Package contents](#package-contents)
+- [Quick-install script caveat](#quick-install-script-caveat)
+- [PWA manifest](#pwa-manifest)
+- [Deployment checklist](#deployment-checklist)
+
+
 ## No frontend build step
 
 Prefrontal has no webpack, Vite, JSX, TypeScript, bundler, or compile step. The browser loads `index.html`, `style.css`, `app.js`, and the vendored libraries directly. Editing a file and refreshing the page is the frontend development loop.

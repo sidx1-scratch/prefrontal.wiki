@@ -1,5 +1,13 @@
 # Proxy Server & API Keys
 
+## Table of Contents
+- [Starting the server](#starting-the-server)
+- [`GET /api/config`](#get-apiconfig)
+- [`POST /api/proxy`](#post-apiproxy)
+- [Static-host behavior](#static-host-behavior)
+- [Recommended deployment boundary](#recommended-deployment-boundary)
+
+
 The `features` branch adds `server.js`, a small native Node HTTP process that serves the frontend and exposes two JSON endpoints. It is not a frontend build step: `app.js`, `style.css`, `index.html`, and the vendor files are still served as-is.
 
 ## Starting the server

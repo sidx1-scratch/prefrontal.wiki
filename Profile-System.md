@@ -1,5 +1,14 @@
 # Profile System
 
+## Table of Contents
+- [Device ID generation](#device-id-generation)
+- [First-run flow](#first-run-flow)
+- [Avatar selection — a shared helper across two modals](#avatar-selection--a-shared-helper-across-two-modals)
+- [A pre-existing bug worth knowing about](#a-pre-existing-bug-worth-knowing-about)
+- [Export / import](#export--import)
+- [Why a "device ID" at all if there's no server?](#why-a-device-id-at-all-if-theres-no-server)
+
+
 The "profile" is a purely local, cosmetic identity — a display name, an emoji avatar, and a generated device ID. It is **not** an account system: there's no server it registers with, and its only purpose is to personalize the sidebar and to let you export/import that identity as a JSON file if you move between installs.
 
 ## Device ID generation

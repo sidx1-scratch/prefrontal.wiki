@@ -1,5 +1,15 @@
 # Streaming Internals
 
+## Table of Contents
+- [The reader loop](#the-reader-loop)
+- [Ollama NDJSON](#ollama-ndjson)
+- [OpenAI-compatible SSE](#openai-compatible-sse)
+- [Live rendering](#live-rendering)
+- [Non-streaming mode](#non-streaming-mode)
+- [Completion, inline images, and sources](#completion-inline-images-and-sources)
+- [Cancellation](#cancellation)
+
+
 Streaming lives inside `runOneCompletion()`, a local helper used by `sendRequest()`. The helper reads the response body, extracts text, and updates one assistant content element without rebuilding the entire chat on every token.
 
 ## The reader loop

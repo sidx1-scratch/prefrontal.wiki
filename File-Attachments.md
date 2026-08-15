@@ -1,5 +1,13 @@
 # File Attachments
 
+## Table of Contents
+- [Capture and preview](#capture-and-preview)
+- [OpenAI-compatible payloads](#openai-compatible-payloads)
+- [Ollama payloads](#ollama-payloads)
+- [Rendering and persistence](#rendering-and-persistence)
+- [Extension points and safety](#extension-points-and-safety)
+
+
 Attachments are transient input state until the next message is sent. The paperclip button opens the hidden `#attachInput`; the same reader is used for files dropped onto the input area or pasted from the clipboard.
 
 ## Capture and preview

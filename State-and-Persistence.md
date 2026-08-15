@@ -1,5 +1,13 @@
 # State & Persistence
 
+## Table of Contents
+- [The `state` object](#the-state-object)
+- [Three localStorage keys](#three-localstorage-keys)
+- [What is and is not persisted](#what-is-and-is-not-persisted)
+- [Write points](#write-points)
+- [Data lifecycle implications](#data-lifecycle-implications)
+
+
 ## The `state` object
 
 Everything mutable in the client lives in one plain object:

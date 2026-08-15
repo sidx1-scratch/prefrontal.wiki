@@ -1,5 +1,15 @@
 # Extending Prefrontal
 
+## Table of Contents
+- [Add an OpenAI-compatible runtime](#add-an-openai-compatible-runtime)
+- [Add image-generation support](#add-image-generation-support)
+- [Add an attachment format or provider](#add-an-attachment-format-or-provider)
+- [Add a new theme](#add-a-new-theme)
+- [Add a new message action](#add-a-new-message-action)
+- [Add an export format](#add-an-export-format)
+- [Test and server changes](#test-and-server-changes)
+
+
 The current branch remains a zero-frontend-build application: one classic `app.js`, direct HTML/CSS, vendored browser libraries, and a small optional Express launcher. Match that shape before introducing a framework or build system.
 
 ## Add an OpenAI-compatible runtime
@@ -58,4 +68,26 @@ For stricter CSP, replace these inline handlers with event delegation on `messag
 
 The branch includes Node helper scripts under `tests/` for starting detached processes, serving static files, waiting for ports/Ollama, and running an Ollama smoke test. They are CI helpers rather than browser unit tests. The default `npm start` path is now the native Node HTTP server (`server.js`); static hosting remains possible but does not provide `/api/config`.
 
-Before changing the server, remember that the current `/api/proxy` accepts a client-supplied target URL and has no auth or allowlist. Do not expose it to untrusted users without hardening it.
+### Code Walkthrough: Adding a New Server Endpoint
+
+Since the server uses native Node HTTP modules (no Express), you must handle URL parsing and routing manually. Here is how you can add a new custom `/api/stats` endpoint.
+
+1. **Locate the Request Router**: Open `server.js` and find the main HTTP server definition:
+```js
+const server = http.createServer(async (req, res) => {
+  const pathname = req.url.split('?')[0];
+  // ...
+```
+
+2. **Add the Route Handler**: Insert your new logic right before the SPA fallback logic:
+```javascript
+    if (pathname === '/api/stats' && req.method === 'GET') {
+      const stats = { uptime: process.uptime(), version: '1.2.11' };
+      sendJson(res, 200, stats, { 'Cache-Control': 'no-cache' });
+      return;
+    }
+```
+
+3. **Utilize Shared Helpers**: The server provides `sendJson(res, statusCode, payload, extraHeaders)` to properly format JSON responses. If you need to read JSON from the request body (e.g., for a POST request), use the `await readJsonBody(req)` helper before routing.
+
+Before changing the server or proxy behavior, remember that the current `/api/proxy` accepts a client-supplied target URL and has no auth or allowlist. Do not expose it to untrusted users without hardening it.

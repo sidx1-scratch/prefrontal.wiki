@@ -1,5 +1,12 @@
 # Markdown & Code Rendering
 
+## Table of Contents
+- [The rendering pipeline: `renderMarkdown()`](#the-rendering-pipeline-rendermarkdown)
+- [Re-highlighting after streaming completes](#re-highlighting-after-streaming-completes)
+- [Copy button mechanics](#copy-button-mechanics)
+- [Vendor library loading](#vendor-library-loading)
+
+
 Assistant messages are rendered as Markdown; user messages are not. This split is visible right in `appendMessageEl()`:
 
 ```js

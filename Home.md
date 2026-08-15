@@ -1,5 +1,12 @@
 # 🧠 Prefrontal Wiki — Code Deep Dive
 
+## Table of Contents
+- [Repo layout](#repo-layout)
+- [📖 Deep Dive Pages](#-deep-dive-pages)
+- [The 30-second mental model](#the-30-second-mental-model)
+- [Quick links](#quick-links)
+
+
 This wiki is for people who want to **take Prefrontal apart**: understand the architecture, trace how a message actually gets from the textbox to a model and back, and know exactly where to cut if you want to fork, extend, or strip it down.
 
 Prefrontal is still intentionally small: **no build step, no framework, no bundler.** The UI is `index.html` + `app.js` (~2,100 lines, vanilla JS) + `style.css` (~1,320 lines) + two vendor libraries (`marked.js` for Markdown, `highlight.js` for code syntax). Everything the user sees still runs in the browser.

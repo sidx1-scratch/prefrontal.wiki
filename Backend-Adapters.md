@@ -1,5 +1,15 @@
 # Backend Adapters & Runtime Table
 
+## Table of Contents
+- [Supported runtimes](#supported-runtimes)
+- [URL and key resolution](#url-and-key-resolution)
+- [Chat request shapes](#chat-request-shapes)
+- [Model listing](#model-listing)
+- [Streaming formats](#streaming-formats)
+- [Web search: OpenAI-compatible runtimes only](#web-search-openai-compatible-runtimes-only)
+- [Adding a runtime](#adding-a-runtime)
+
+
 Prefrontal uses a plain `RUNTIMES` object rather than classes or imported adapter modules. The selected key is stored in `state.settings.runtime`; helper functions such as `currentRuntime()`, `isOpenAIRuntime()`, `getApiBaseUrl()`, and `getApiKey()` centralize most of the runtime decisions.
 
 ## Supported runtimes

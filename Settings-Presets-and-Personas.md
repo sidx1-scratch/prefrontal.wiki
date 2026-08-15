@@ -1,5 +1,14 @@
 # Settings, Presets & Personas
 
+## Table of Contents
+- [Personality presets](#personality-presets)
+- [Runtime selection](#runtime-selection)
+- [Server URL and API key fields](#server-url-and-api-key-fields)
+- [Web Search visibility](#web-search-visibility)
+- [Reset behavior](#reset-behavior)
+- [Extending settings](#extending-settings)
+
+
 ## Personality presets
 
 `PERSONALITY_PRESETS` contains Balanced, Creative, Precise, Developer, and a Custom sentinel. Each real preset sets both a system prompt and temperature. The welcome-screen pills call `applyPersonalityPreset()` without updating the modal; Settings buttons call it with `updateUI: true`, which updates the open slider, badge, and prompt.

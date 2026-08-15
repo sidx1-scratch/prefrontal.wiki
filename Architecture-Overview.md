@@ -1,5 +1,14 @@
 # Architecture Overview
 
+## Table of Contents
+- [The four layers](#the-four-layers)
+- [Why inline `onclick` + `window.fn` instead of `addEventListener`?](#why-inline-onclick--windowfn-instead-of-addeventlistener)
+- [The "rebuild from state" render model](#the-rebuild-from-state-render-model)
+- [The one exception: streaming](#the-one-exception-streaming)
+- [DOM reference table: `els`](#dom-reference-table-els)
+- [Startup sequence](#startup-sequence)
+
+
 Prefrontal still has zero *frontend* build tooling. There's no webpack/vite config, no JSX — `app.js` is served as-is. The server is completely dependency-free — `npm start` runs `node server.js` which uses only native Node modules instead of Express. That Node process does **not** compile or bundle anything. It serves the static frontend plus `/api/config` and `/api/proxy` endpoints; the latter forwards streamed upstream responses as well as ordinary JSON. See [Proxy Server & API Keys](Proxy-Server-and-API-Keys) and [Build, PWA & Deployment](Build-PWA-and-Deployment).
 
 ## The four layers

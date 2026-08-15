@@ -1,5 +1,13 @@
 # Image Generation
 
+## Table of Contents
+- [Model detection](#model-detection)
+- [Request flow](#request-flow)
+- [Rendering and persistence](#rendering-and-persistence)
+- [Download and copy](#download-and-copy)
+- [Practical limitations](#practical-limitations)
+
+
 Image generation is a model-name convention, not a separate runtime setting. Before sending a normal chat request, `sendMessage()` checks `state.settings.model` with `isImageGenModel()`.
 
 ## Model detection

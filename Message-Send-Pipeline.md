@@ -1,5 +1,17 @@
 # Message Send Pipeline
 
+## Table of Contents
+- [1. Input → `handleSend()`](#1-input--handlesend)
+- [2. `sendMessage(content)` commits the user message](#2-sendmessagecontent-commits-the-user-message)
+- [3. `sendRequest()` builds history](#3-sendrequest-builds-history)
+- [4. One completion request](#4-one-completion-request)
+- [5. Web-search loop](#5-web-search-loop)
+- [6. Image-generation branch](#6-image-generation-branch)
+- [7. Completion and persistence](#7-completion-and-persistence)
+- [Error and abort behavior](#error-and-abort-behavior)
+- [Regenerate](#regenerate)
+
+
 This path covers ordinary chat, attachments, web-search follow-ups, and image generation. The browser never sends a message until it has committed the user message to the active chat object.
 
 ## 1. Input → `handleSend()`
